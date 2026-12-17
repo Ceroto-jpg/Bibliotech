@@ -1,0 +1,94 @@
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registrar Empréstimo / Devolução - Bibliotech</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="card">
+    <h1>Registrar Empréstimo / Devolução</h1>
+
+    <form id="form-emprestimo" class="form-grid" novalidate>
+      <div class="campo-linha">
+        <label for="titulo">Título do Livro:</label>
+        <input type="text" id="titulo" name="titulo" required />
+      </div>
+
+      <div class="campo-linha">
+        <label for="autor">Autor do Livro:</label>
+        <input type="text" id="autor" name="autor" required />
+      </div>
+
+      <div class="campo-linha">
+        <label for="usuario">Nome de Usuário:</label>
+        <input type="text" id="usuario" name="usuario" required />
+      </div>
+
+      <div class="acoes">
+        <a href="menu.html" class="btn">Voltar</a>
+        <button type="button" id="btn-emprestar" class="btn">Emprestar</button>
+        <button type="button" id="btn-devolver" class="btn">Devolver</button>
+      </div>
+    </form>
+
+    <p id="msg" class="mensagem"></p>
+  </main>
+
+  <script>
+    const campoTitulo = document.getElementById("titulo");
+    const campoAutor = document.getElementById("autor");
+    const campoUsuario = document.getElementById("usuario");
+    const msg = document.getElementById("msg");
+
+    function mostrarMensagem(texto, tipo) {
+      msg.textContent = texto;
+      msg.className = "mensagem " + tipo;
+    }
+
+    async function enviarOperacao(rota) {
+      const titulo = campoTitulo.value.trim();
+      const autor = campoAutor.value.trim();
+      const usuario = campoUsuario.value.trim();
+
+      if (!titulo || !autor || !usuario) {
+        mostrarMensagem("Preencha todos os campos obrigatórios.", "erro");
+        if (!titulo) campoTitulo.focus();
+        else if (!autor) campoAutor.focus();
+        else campoUsuario.focus();
+        return;
+      }
+
+      try {
+        const res = await fetch(rota, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ titulo, autor, usuario })
+        });
+
+        const dados = await res.json();
+
+        if (res.ok) {
+          mostrarMensagem(dados.mensagem, "sucesso");
+          campoTitulo.value = "";
+          campoAutor.value = "";
+          campoUsuario.value = "";
+          campoTitulo.focus();
+        } else {
+          mostrarMensagem(dados.erro || "Erro ao processar operação.", "erro");
+        }
+      } catch (err) {
+        mostrarMensagem("Erro de conexão com o servidor.", "erro");
+      }
+    }
+
+    document.getElementById("btn-emprestar").addEventListener("click", () => {
+      enviarOperacao("/api/emprestimos/emprestar");
+    });
+
+    document.getElementById("btn-devolver").addEventListener("click", () => {
+      enviarOperacao("/api/emprestimos/devolver");
+    });
+  </script>
+</body>
+</html>

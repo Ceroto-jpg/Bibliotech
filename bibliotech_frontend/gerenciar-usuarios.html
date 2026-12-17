@@ -1,0 +1,210 @@
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerenciar Usuários - Bibliotech</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="card">
+    <h1>Gerenciar Usuários</h1>
+
+    <div id="lista-usuarios" class="lista-cards">Carregando usuários...</div>
+
+    <section id="painel-edicao-usuario" class="box-edicao" style="display: none;">
+      <h2>Editar Usuário</h2>
+      <form id="form-editar-usuario" class="form-grid" novalidate>
+        <input type="hidden" id="edit-usuario-id" />
+
+        <div class="campo-linha">
+          <label for="edit-nome">Nome:</label>
+          <input type="text" id="edit-nome" required />
+        </div>
+
+        <div class="campo-linha">
+          <label for="edit-cpf">CPF:</label>
+          <input type="text" id="edit-cpf" required />
+        </div>
+
+        <div class="campo-linha">
+          <label for="edit-email">E-mail:</label>
+          <input type="email" id="edit-email" required />
+        </div>
+
+        <div class="acoes">
+          <button type="button" id="cancelar-edicao-usuario" class="btn btn-sm">Cancelar</button>
+          <button type="submit" class="btn btn-sm">Salvar Alterações</button>
+        </div>
+      </form>
+    </section>
+
+    <p id="msg" class="mensagem"></p>
+
+    <div class="acoes">
+      <a href="menu.html" class="btn">Voltar</a>
+    </div>
+  </main>
+
+  <script>
+    const area = document.getElementById("lista-usuarios");
+    const msg = document.getElementById("msg");
+    const painelEdicao = document.getElementById("painel-edicao-usuario");
+    const formEditar = document.getElementById("form-editar-usuario");
+    let usuariosCache = [];
+
+    function mostrarMensagem(texto, tipo) {
+      msg.textContent = texto;
+      msg.className = "mensagem " + tipo;
+    }
+
+    function escapeHtml(texto) {
+      return String(texto ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function iniciarEdicao(id) {
+      const usuario = usuariosCache.find((item) => item.id === id);
+      if (!usuario) return;
+
+      document.getElementById("edit-usuario-id").value = usuario.id;
+      document.getElementById("edit-nome").value = usuario.nome;
+      document.getElementById("edit-cpf").value = usuario.cpf;
+      document.getElementById("edit-email").value = usuario.email;
+      painelEdicao.style.display = "block";
+      document.getElementById("edit-nome").focus();
+    }
+
+    document.getElementById("cancelar-edicao-usuario").addEventListener("click", () => {
+      painelEdicao.style.display = "none";
+      formEditar.reset();
+    });
+
+    async function excluirUsuario(id) {
+      if (!confirm("Deseja realmente excluir este usuário?")) return;
+
+      try {
+        const res = await fetch(`/api/usuarios/${id}`, { method: "DELETE" });
+        const dados = await res.json();
+
+        if (res.ok) {
+          mostrarMensagem(dados.mensagem || "Usuário excluído com sucesso!", "sucesso");
+          if (Number(document.getElementById("edit-usuario-id").value) === id) {
+            painelEdicao.style.display = "none";
+          }
+          carregarUsuarios();
+        } else {
+          mostrarMensagem(dados.erro || "Erro ao excluir usuário.", "erro");
+        }
+      } catch (err) {
+        mostrarMensagem("Erro de conexão com o servidor.", "erro");
+      }
+    }
+
+    formEditar.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const id = document.getElementById("edit-usuario-id").value;
+      const nome = document.getElementById("edit-nome").value.trim();
+      const cpfBruto = document.getElementById("edit-cpf").value.trim();
+      const email = document.getElementById("edit-email").value.trim();
+
+      if (!nome || !cpfBruto || !email) {
+        mostrarMensagem("Preencha todos os campos obrigatórios!", "erro");
+        return;
+      }
+
+      const emailMini = email.toLowerCase();
+      if (!emailMini.includes("@") || !emailMini.includes("gmail.com")) {
+        mostrarMensagem("O E-mail deve conter @ e gmail.com!", "erro");
+        return;
+      }
+
+      const cpfLimpo = cpfBruto.replace(/[.\-]/g, "");
+      if (!/^\d+$/.test(cpfLimpo)) {
+        mostrarMensagem("CPF inválido! Digite apenas números.", "erro");
+        return;
+      }
+
+      if (cpfLimpo.length !== 11) {
+        mostrarMensagem("O CPF deve conter 11 caracteres.", "erro");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/usuarios/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nome, cpf: cpfLimpo, email })
+        });
+
+        const dados = await res.json();
+
+        if (res.ok) {
+          mostrarMensagem(dados.mensagem || "Usuário atualizado com sucesso!", "sucesso");
+          painelEdicao.style.display = "none";
+          formEditar.reset();
+          carregarUsuarios();
+        } else {
+          mostrarMensagem(dados.erro || "Erro ao atualizar usuário.", "erro");
+        }
+      } catch (err) {
+        mostrarMensagem("Erro de conexão com o servidor.", "erro");
+      }
+    });
+
+    area.addEventListener("click", (e) => {
+      const btnEditar = e.target.closest(".btn-editar-usuario");
+      const btnExcluir = e.target.closest(".btn-excluir-usuario");
+
+      if (btnEditar) {
+        iniciarEdicao(Number(btnEditar.dataset.id));
+      } else if (btnExcluir) {
+        excluirUsuario(Number(btnExcluir.dataset.id));
+      }
+    });
+
+    async function carregarUsuarios() {
+      try {
+        const res = await fetch("/api/usuarios");
+        const usuarios = await res.json();
+
+        if (!res.ok) {
+          area.innerHTML = `<div class="item-card">${escapeHtml(usuarios.erro || "Erro ao carregar usuários.")}</div>`;
+          return;
+        }
+
+        usuariosCache = usuarios;
+
+        if (usuarios.length === 0) {
+          area.innerHTML = `<div class="item-card">Nenhum usuário cadastrado.</div>`;
+          return;
+        }
+
+        area.innerHTML = usuarios
+          .map((usuario) => {
+            return `
+              <div class="item-card">
+                <div><strong>Nome:</strong> ${escapeHtml(usuario.nome)}</div>
+                <div><strong>CPF:</strong> ${escapeHtml(usuario.cpf)}</div>
+                <div><strong>E-mail:</strong> ${escapeHtml(usuario.email)}</div>
+                <div><strong>ID:</strong> ${escapeHtml(usuario.id)}</div>
+                <div class="item-acoes">
+                  <button type="button" class="btn btn-sm btn-editar-usuario" data-id="${usuario.id}">Editar</button>
+                  <button type="button" class="btn btn-sm btn-excluir-usuario" data-id="${usuario.id}">Excluir</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("\n");
+      } catch (err) {
+        area.innerHTML = `<div class="item-card">Erro de conexão com o servidor.</div>`;
+      }
+    }
+
+    carregarUsuarios();
+  </script>
+</body>
+</html>

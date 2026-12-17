@@ -1,0 +1,85 @@
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadastro de Livros - Bibliotech</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="card">
+    <h1>Cadastro de Livros</h1>
+
+    <form id="form-livro" class="form-grid" novalidate>
+      <div class="campo-linha">
+        <label for="titulo">Título:</label>
+        <input type="text" id="titulo" name="titulo" required />
+      </div>
+
+      <div class="campo-linha">
+        <label for="autor">Autor:</label>
+        <input type="text" id="autor" name="autor" required />
+      </div>
+
+      <div class="campo-linha">
+        <label for="ano">Ano:</label>
+        <input type="text" id="ano" name="ano" required />
+      </div>
+
+      <div class="acoes">
+        <a href="menu.html" class="btn">Voltar</a>
+        <button type="submit" class="btn">Cadastrar</button>
+      </div>
+    </form>
+
+    <p id="msg" class="mensagem"></p>
+  </main>
+
+  <script>
+    const form = document.getElementById("form-livro");
+    const msg = document.getElementById("msg");
+
+    function mostrarMensagem(texto, tipo) {
+      msg.textContent = texto;
+      msg.className = "mensagem " + tipo;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const titulo = document.getElementById("titulo").value.trim();
+      const autor = document.getElementById("autor").value.trim();
+      const ano = document.getElementById("ano").value.trim();
+
+      if (!titulo || !autor || !ano) {
+        mostrarMensagem("Preencha todos os campos!", "erro");
+        return;
+      }
+
+      if (!/^-?\d+$/.test(ano)) {
+        mostrarMensagem("Ano inválido!", "erro");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/livros", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ titulo, autor, ano })
+        });
+
+        const dados = await res.json();
+
+        if (res.ok) {
+          mostrarMensagem(dados.mensagem || "Livro cadastrado com sucesso!", "sucesso");
+          form.reset();
+          document.getElementById("titulo").focus();
+        } else {
+          mostrarMensagem(dados.erro || "Erro ao cadastrar livro.", "erro");
+        }
+      } catch (err) {
+        mostrarMensagem("Erro de conexão com o servidor.", "erro");
+      }
+    });
+  </script>
+</body>
+</html>
